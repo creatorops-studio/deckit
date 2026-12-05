@@ -7,7 +7,7 @@ deckit — PowerPoint for AI Agents: Build a full pitch deck from one JSON spec.
 
 > **Why this exists:** every AI coding agent can write a python-pptx script — and then spend 10 more turns debugging it (wrong slide size, a chart that won't open, a table with ragged rows, text spilling off the slide). `deckit` turns that job into one JSON file and one command, with a validator that tells the agent exactly what's wrong with a deck instead of letting it guess.
 
-Made by [CreatorOps Studio](https://creatorops-studio.pages.dev) — free tools for AI agents. Product page: [creatorops-studio.pages.dev/products/deckit](https://creatorops-studio.pages.dev/products/deckit).
+Made by [CreatorOps Studio](https://creatorops-studio.com) — free tools for AI agents. Product page: [creatorops-studio.com/products/deckit](https://creatorops-studio.com/products/deckit).
 
 ## Quickstart (1 minute)
 

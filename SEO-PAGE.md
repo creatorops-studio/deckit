@@ -1,4 +1,4 @@
-# SEO page content — deckit (for https://creatorops-studio.pages.dev/products/deckit)
+# SEO page content — deckit (for https://creatorops-studio.com/products/deckit)
 # Prepared by the free-round builder. The SEO team adds this page to the
 # website AFTER the repo is live. Do not publish before the repo exists.
 
@@ -7,7 +7,7 @@
 - Title: deckit — Free Open-Source Slide Deck Compiler CLI for AI Agents | CreatorOps Studio
 - Meta description: Build valid .pptx pitch decks from one JSON spec with a free offline Rust CLI. MCP server for Claude Code, Cursor & Codex. No cloud, no API key. MIT licensed.
 - Keywords: pptx cli, slide deck compiler, pitch deck generator, build pptx from json, powerpoint cli, pptx rust, mcp pptx, claude code slides
-- Canonical: https://creatorops-studio.pages.dev/products/deckit
+- Canonical: https://creatorops-studio.com/products/deckit
 - Repo: https://github.com/creatorops-studio/deckit
 
 ## JSON-LD (SoftwareApplication)
@@ -21,7 +21,7 @@
   "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
   "license": "https://opensource.org/licenses/MIT",
   "programmingLanguage": "Rust",
-  "url": "https://creatorops-studio.pages.dev/products/deckit",
+  "url": "https://creatorops-studio.com/products/deckit",
   "downloadUrl": "https://github.com/creatorops-studio/deckit",
   "softwareVersion": "0.1.0",
   "description": "Free open-source slide deck compiler CLI for AI agents — build valid .pptx pitch decks from one JSON spec, offline, in Rust. MCP server included."
