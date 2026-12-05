@@ -1,0 +1,12 @@
+/target
+*.pptx
+!examples/*.pptx
+*.pdf
+!tests/fixtures/*.pdf
+.DS_Store
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json

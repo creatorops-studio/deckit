@@ -1,0 +1,76 @@
+{
+  "size": "16x9",
+  "slides": [
+    {
+      "layout": "title",
+      "subtitle": "CreatorOps Studio — quarterly review",
+      "title": "Q3 Update"
+    },
+    {
+      "bullets": [
+        "Revenue up 12% quarter over quarter",
+        "Three free tools shipped to GitHub",
+        "Website live with 33 indexed pages"
+      ],
+      "layout": "bullets",
+      "title": "Highlights"
+    },
+    {
+      "chart": {
+        "labels": [
+          "Jun",
+          "Jul",
+          "Aug",
+          "Sep"
+        ],
+        "series": [
+          {
+            "name": "Signups",
+            "values": [
+              120,
+              240,
+              310,
+              460
+            ]
+          }
+        ],
+        "type": "bar"
+      },
+      "layout": "chart",
+      "title": "Monthly signups"
+    },
+    {
+      "layout": "table",
+      "rows": [
+        [
+          "Metric",
+          "Plan",
+          "Actual"
+        ],
+        [
+          "Signups",
+          "300",
+          "460"
+        ],
+        [
+          "Churn",
+          "5%",
+          "3%"
+        ]
+      ],
+      "title": "Plan vs actual"
+    },
+    {
+      "body": "Ship the next four free tools, then start Pro. Keep everything offline, MIT, and measured.",
+      "layout": "text",
+      "title": "Next steps"
+    }
+  ],
+  "theme": {
+    "accent": "#38BDF8",
+    "bg": "#0F172A",
+    "fg": "#FFFFFF",
+    "font": "Calibri"
+  },
+  "title": "Q3 Update"
+}
