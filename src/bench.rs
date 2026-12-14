@@ -137,6 +137,7 @@ fn approx_tokens(chars: usize) -> usize {
     chars.div_ceil(4)
 }
 
+#[cfg(not(windows))]
 fn peak_rss_kb() -> u64 {
     let Ok(status) = std::fs::read_to_string("/proc/self/status") else {
         return 0;
@@ -188,4 +189,23 @@ pub fn run(path: &Path) -> Result<Benchmark, String> {
             savings_ratio: (ratio * 10.0).round() / 10.0,
         },
     })
+}
+
+
+/// Peak working set of this process in KiB, or zero if unavailable.
+#[cfg(windows)]
+fn peak_rss_kb() -> u64 {
+    use windows_sys::Win32::System::{
+        ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS},
+        Threading::GetCurrentProcess,
+    };
+    let mut counters = PROCESS_MEMORY_COUNTERS::default();
+    let size = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+    counters.cb = size;
+    // SAFETY: the current-process pseudo handle does not need closing;
+    // the writable buffer and byte count describe exactly the same struct.
+    if unsafe { GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, size) } == 0 {
+        return 0;
+    }
+    (counters.PeakWorkingSetSize / 1024) as u64
 }

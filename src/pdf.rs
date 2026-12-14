@@ -1,5 +1,4 @@
-//! PDF export: render each slide to a PDF page with printpdf 0.8
-//! (Op-based API).
+//! PDF export: render each slide to a PDF page using portable lopdf operations.
 //!
 //! Honest limitation, stated in the README too: this is a *basic*
 //! renderer — background, rectangles, text and tables as text rows, and
@@ -9,110 +8,73 @@
 //! faithful render, open the .pptx in PowerPoint/LibreOffice.
 
 use crate::deck::{Deck, Shape, Slide};
-use printpdf::{
-    BuiltinFont, Color, LinePoint, Mm, Op, PaintMode, PdfDocument, PdfPage, PdfSaveOptions,
-    Point, Polygon, PolygonRing, Pt, Rgb, TextItem, WindingOrder,
-};
+use crate::paper::{self, Canvas};
 
-fn rgb(hex: &str) -> Rgb {
+fn set_color(ops: &mut Canvas, hex: &str) {
     let (r, g, b) = crate::deck::parse_hex_color(hex).unwrap_or((0, 0, 0));
-    Rgb {
-        r: r as f32 / 255.0,
-        g: g as f32 / 255.0,
-        b: b as f32 / 255.0,
-        icc_profile: None,
-    }
+    ops.op("rg", [r, g, b].map(|v| (v as f32 / 255.0).into()).to_vec());
 }
 
-/// Inches → millimetres (printpdf's Mm takes f32).
-fn mm(inches: f64) -> f32 {
-    (inches * 25.4) as f32
+fn pt(inches: f64) -> f32 {
+    (inches * 72.0) as f32
 }
 
-/// PDF y for a top-origin y in inches on a page `page_h_in` inches tall.
-/// printpdf's text cursor is measured from the bottom-left.
-fn bottom_y(y_in: f64, page_h_in: f64) -> f32 {
-    ((page_h_in - y_in) * 25.4) as f32
-}
-
-fn fill_rect(ops: &mut Vec<Op>, x_in: f64, y_in: f64, w_in: f64, h_in: f64, fill: &str, page_h_in: f64) {
-    let x0 = mm(x_in);
-    let x1 = mm(x_in + w_in);
-    let y0 = bottom_y(y_in + h_in, page_h_in);
-    let y1 = bottom_y(y_in, page_h_in);
-    let pt = |x: f32, y: f32| LinePoint {
-        p: Point { x: Pt(x * 72.0 / 25.4), y: Pt(y * 72.0 / 25.4) },
-        bezier: false,
-    };
-    ops.push(Op::SetFillColor {
-        col: Color::Rgb(rgb(fill)),
-    });
-    ops.push(Op::DrawPolygon {
-        polygon: Polygon {
-            rings: vec![PolygonRing {
-                points: vec![
-                    pt(x0, y0),
-                    pt(x1, y0),
-                    pt(x1, y1),
-                    pt(x0, y1),
-                ],
-            }],
-            mode: PaintMode::Fill,
-            winding_order: WindingOrder::NonZero,
-        },
-    });
+fn fill_rect(ops: &mut Canvas, x: f64, y: f64, w: f64, h: f64, fill: &str, page_h: f64) {
+    set_color(ops, fill);
+    ops.op(
+        "re",
+        vec![
+            pt(x).into(),
+            pt(page_h - y - h).into(),
+            pt(w).into(),
+            pt(h).into(),
+        ],
+    );
+    ops.op("f", vec![]);
 }
 
 fn draw_text(
-    ops: &mut Vec<Op>,
+    ops: &mut Canvas,
     text: &str,
-    x_in: f64,
-    y_in: f64,
-    size_pt: f32,
+    x: f64,
+    y: f64,
+    size: f32,
     bold: bool,
     color: &str,
-    page_h_in: f64,
+    page_h: f64,
 ) {
-    let font = if bold {
-        BuiltinFont::HelveticaBold
-    } else {
-        BuiltinFont::Helvetica
-    };
-    ops.push(Op::StartTextSection);
-    ops.push(Op::SetTextCursor {
-        pos: Point {
-            x: Pt(mm(x_in) * 72.0 / 25.4),
-            y: Pt(bottom_y(y_in + size_pt as f64 / 72.0, page_h_in) * 72.0 / 25.4),
-        },
-    });
-    ops.push(Op::SetFontSizeBuiltinFont {
-        size: Pt(size_pt),
-        font,
-    });
-    ops.push(Op::SetLineHeight { lh: Pt(size_pt) });
-    ops.push(Op::SetFillColor {
-        col: Color::Rgb(rgb(color)),
-    });
-    ops.push(Op::WriteTextBuiltinFont {
-        items: vec![TextItem::Text(text.to_string())],
-        font,
-    });
-    ops.push(Op::EndTextSection);
+    set_color(ops, color);
+    for (i, line) in text.lines().enumerate() {
+        ops.text(
+            line,
+            pt(x),
+            pt(page_h - y) - size * (1.0 + 1.2 * i as f32),
+            size,
+            bold,
+        );
+    }
 }
 
 pub fn export_pdf(deck: &Deck, output: &std::path::Path) -> Result<u64, String> {
     let w_in = deck.slide_width_in();
     let h_in = deck.slide_height_in();
-    let mut doc = PdfDocument::new(&deck.title);
     let mut pages = Vec::new();
 
     for slide in &deck.slides {
-        let mut ops: Vec<Op> = Vec::new();
+        let mut ops = Canvas::default();
         fill_rect(&mut ops, 0.0, 0.0, w_in, h_in, &deck.theme.bg, h_in);
 
         match slide {
             Slide::Title { title, subtitle } => {
-                fill_rect(&mut ops, w_in / 2.0 - 1.0, 2.25, 2.0, 0.08, &deck.theme.accent, h_in);
+                fill_rect(
+                    &mut ops,
+                    w_in / 2.0 - 1.0,
+                    2.25,
+                    2.0,
+                    0.08,
+                    &deck.theme.accent,
+                    h_in,
+                );
                 draw_text(&mut ops, title, 1.0, 2.55, 44.0, true, &deck.theme.fg, h_in);
                 if let Some(sub) = subtitle {
                     draw_text(&mut ops, sub, 1.5, 4.45, 20.0, false, &deck.theme.fg, h_in);
@@ -153,10 +115,22 @@ pub fn export_pdf(deck: &Deck, output: &std::path::Path) -> Result<u64, String> 
                 let col_w = (w_in - 1.6) / cols;
                 for (ri, row) in rows.iter().enumerate() {
                     if ri == 0 {
-                        fill_rect(&mut ops, 0.8, y - 0.05, w_in - 1.6, 0.45, &deck.theme.accent, h_in);
+                        fill_rect(
+                            &mut ops,
+                            0.8,
+                            y - 0.05,
+                            w_in - 1.6,
+                            0.45,
+                            &deck.theme.accent,
+                            h_in,
+                        );
                     }
                     for (ci, cell) in row.iter().enumerate() {
-                        let color = if ri == 0 { "#FFFFFF" } else { deck.theme.fg.as_str() };
+                        let color = if ri == 0 {
+                            crate::deck::header_ink(&deck.theme.accent)
+                        } else {
+                            deck.theme.fg.as_str()
+                        };
                         draw_text(
                             &mut ops,
                             cell,
@@ -226,8 +200,7 @@ pub fn export_pdf(deck: &Deck, output: &std::path::Path) -> Result<u64, String> 
             Slide::Blank { shapes } => {
                 for shape in shapes {
                     match shape {
-                        Shape::Rect { x, y, w, h, fill }
-                        | Shape::Ellipse { x, y, w, h, fill } => {
+                        Shape::Rect { x, y, w, h, fill } | Shape::Ellipse { x, y, w, h, fill } => {
                             fill_rect(&mut ops, *x, *y, *w, *h, fill, h_in);
                         }
                         Shape::Text {
@@ -250,13 +223,12 @@ pub fn export_pdf(deck: &Deck, output: &std::path::Path) -> Result<u64, String> 
                 }
             }
         }
-        pages.push(PdfPage::new(Mm(mm(w_in)), Mm(mm(h_in)), ops));
+        pages.push(ops);
     }
 
-    let bytes = doc
-        .with_pages(pages)
-        .save(&PdfSaveOptions::default(), &mut Vec::new());
-    std::fs::write(output, &bytes).map_err(|e| format!("cannot write {}: {e}", output.display()))?;
+    let bytes = paper::render(pages, pt(w_in), pt(h_in))?;
+    std::fs::write(output, &bytes)
+        .map_err(|e| format!("cannot write {}: {e}", output.display()))?;
     Ok(bytes.len() as u64)
 }
 

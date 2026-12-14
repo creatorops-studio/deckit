@@ -174,6 +174,14 @@ pub fn parse_deck(text: &str) -> Result<Deck, String> {
     serde_json::from_str(text).map_err(|e| format!("invalid deck JSON: {e}"))
 }
 
+/// Keep the caller's JSON spec intact even via a hard link or a Windows case alias.
+pub fn check_destination(source: &std::path::Path, output: &std::path::Path) -> Result<(), String> {
+    if source == output || same_file::is_same_file(source, output).unwrap_or(false) {
+        return Err("choose an output distinct from the input deck".into());
+    }
+    Ok(())
+}
+
 pub fn load_deck(path: &std::path::Path) -> Result<Deck, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
@@ -187,6 +195,36 @@ pub fn parse_hex_color(s: &str) -> Result<(u8, u8, u8), String> {
     }
     let v = u32::from_str_radix(h, 16).map_err(|_| format!("bad color '{s}'"))?;
     Ok((((v >> 16) & 0xff) as u8, ((v >> 8) & 0xff) as u8, (v & 0xff) as u8))
+}
+
+/// Table header text has no explicit color field. Pick the stronger
+/// black/white contrast over the theme accent, in both renderers.
+pub(crate) fn header_ink(accent: &str) -> &'static str {
+    let Ok((r, g, b)) = parse_hex_color(accent) else {
+        return "#FFFFFF"; // invalid input is rejected by deck validation
+    };
+    let linear = |channel: u8| {
+        let v = f64::from(channel) / 255.0;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let l = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+    if (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) {
+        "#000000"
+    } else {
+        "#FFFFFF"
+    }
+}
+
+#[test]
+fn header_ink_respects_theme_luminance() {
+    assert_eq!(header_ink("#38BDF8"), "#000000");
+    assert_eq!(header_ink("#0f172a"), "#FFFFFF");
+    assert_eq!(header_ink("#757575"), "#FFFFFF");
+    assert_eq!(header_ink("#767676"), "#000000");
 }
 
 pub fn hex_color(s: &str) -> String {

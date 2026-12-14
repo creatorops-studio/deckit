@@ -66,15 +66,41 @@ fn warn(code: &str, slide: Option<usize>, message: String, suggestion: &str) -> 
 fn text_fits(text: &str, font_size: f32, box_w_in: f64, box_h_in: f64) -> Option<(usize, f64)> {
     let box_w_pt = box_w_in * 72.0;
     let box_h_pt = box_h_in * 72.0;
-    let mut lines = 1usize;
-    let mut line_w = 0.0f32;
-    for word in text.split_whitespace() {
-        let w = text_width_pt(word, font_size) + text_width_pt(" ", font_size);
-        if line_w + w > box_w_pt as f32 && line_w > 0.0 {
-            lines += 1;
-            line_w = w;
-        } else {
-            line_w += w;
+    if !box_w_pt.is_finite() || box_w_pt <= 0.0 || !font_size.is_finite() || font_size <= 0.0 {
+        return None; // Report invalid geometry or font size separately.
+    }
+    let mut lines = 0usize;
+    let space = text_width_pt(" ", font_size);
+    let width = box_w_pt as f32;
+    // The PPTX writer emits one paragraph per explicit newline. Preserve
+    // blank lines as well; split_whitespace over the whole input erases both.
+    for paragraph in text.split('\n') {
+        lines += 1;
+        let mut line_w = 0.0f32;
+        for word in paragraph.split_whitespace() {
+            let w = text_width_pt(word, font_size);
+            if line_w > 0.0 && line_w + space + w > width {
+                lines += 1;
+                line_w = 0.0;
+            }
+            if w <= width {
+                if line_w > 0.0 {
+                    line_w += space;
+                }
+                line_w += w;
+            } else {
+                // A long identifier or a sentence without spaces can wrap
+                // many times. Count approximate glyph widths in one pass.
+                for ch in word.chars() {
+                    let mut bytes = [0; 4];
+                    let glyph = text_width_pt(ch.encode_utf8(&mut bytes), font_size);
+                    if line_w > 0.0 && line_w + glyph > width {
+                        lines += 1;
+                        line_w = 0.0;
+                    }
+                    line_w += glyph;
+                }
+            }
         }
     }
     let line_h = font_size as f64 * 1.2;

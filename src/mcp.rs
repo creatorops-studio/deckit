@@ -80,6 +80,7 @@ fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
         "build_deck" => {
             let deck_path = str_arg(args, "deck", "build_deck")?;
             let output = str_arg(args, "output", "build_deck")?;
+            crate::deck::check_destination(deck_path.as_ref(), output.as_ref())?;
             let deck = load_deck(&PathBuf::from(&deck_path))?;
             let bytes = crate::pptx::build_to_file(&deck, &PathBuf::from(&output))?;
             Ok(json!({ "output": output, "slides": deck.slides.len(), "bytes": bytes }))
@@ -100,6 +101,7 @@ fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
         "export_pdf" => {
             let deck_path = str_arg(args, "deck", "export_pdf")?;
             let output = str_arg(args, "output", "export_pdf")?;
+            crate::deck::check_destination(deck_path.as_ref(), output.as_ref())?;
             let deck = load_deck(&PathBuf::from(&deck_path))?;
             let report = validate::validate(&deck);
             if report.summary.errors > 0 {

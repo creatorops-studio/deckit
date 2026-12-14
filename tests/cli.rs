@@ -16,7 +16,7 @@ fn deck_path() -> PathBuf {
 }
 
 fn tmp(name: &str) -> PathBuf {
-    let p = std::env::temp_dir().join(format!("deckit-it-{name}"));
+    let p = std::env::temp_dir().join(format!("deckit-it-{}-{name}", std::process::id()));
     let _ = std::fs::remove_file(&p);
     p
 }
@@ -101,10 +101,12 @@ fn libreoffice_opens_the_pptx() {
     // the .pptx to PDF. A malformed package fails here (or produces a
     // repair warning). Skipped silently if soffice is not installed.
     if Command::new("soffice").arg("--version").output().is_err() {
+        eprintln!("NOT RUN: external LibreOffice comparison requires soffice on PATH");
+        assert!(std::env::var_os("DECKIT_REQUIRE_OFFICE").is_none(), "required LibreOffice missing");
         return;
     }
-    let dir = std::env::temp_dir().join("deckit-it-lo");
-    let _ = std::fs::create_dir_all(&dir);
+    let dir = tmp("lo");
+    std::fs::create_dir(&dir).unwrap();
     let pptx = dir.join("pitch.pptx");
     let status = Command::new(bin())
         .args(["build", deck_path().to_str().unwrap(), "-o", pptx.to_str().unwrap()])
@@ -130,5 +132,65 @@ fn libreoffice_opens_the_pptx() {
     // The converted PDF must have 5 pages (one per slide).
     let text = String::from_utf8_lossy(&bytes);
     let pages = text.matches("/Type /Page").count() + text.matches("/Type/Page").count();
+    std::fs::remove_file(pdf).unwrap();
+    std::fs::remove_file(pptx).unwrap();
+    std::fs::remove_dir(dir).unwrap();
     assert!(pages >= 5, "expected 5 pages in converted PDF, found {pages}");
+}
+
+#[test]
+fn validation_counts_hard_breaks_and_long_unspaced_text() {
+    let spec = tmp("overflow-lines.json");
+    let shapes = ["a\n\nb", "資料整理資料整理資料整理", "OK"];
+    let slides: Vec<_> = shapes
+        .iter()
+        .map(|s| {
+            serde_json::json!({
+                "layout": "blank",
+                "shapes": [{"kind":"text","x":0,"y":0,"w":1,"h":0.5,"size":18,"text":s}]
+            })
+        })
+        .collect();
+    std::fs::write(&spec, serde_json::json!({"slides":slides}).to_string()).unwrap();
+    let out = Command::new(bin())
+        .args(["validate", spec.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{:?}", out.stderr);
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let flagged: Vec<_> = report["issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["code"] == "text-overflow")
+        .map(|i| i["slide"].as_u64().unwrap())
+        .collect();
+    assert_eq!(flagged, [1, 2], "{report}");
+    assert_eq!(report["summary"]["errors"], 0);
+    let _ = std::fs::remove_file(spec);
+}
+
+#[test]
+fn pdf_pages_and_english_accents_survive_native_paths() {
+    let spec = tmp("Trình chiếu.json");
+    let pdf = tmp("Slide preview.pdf");
+    let mut model: serde_json::Value = serde_json::from_slice(&std::fs::read(deck_path()).unwrap()).unwrap();
+    model["slides"][0]["title"] = "Résultats 2026".into();
+    std::fs::write(&spec, model.to_string()).unwrap();
+    let out = Command::new(bin()).arg("pdf").arg(&spec).arg("-o").arg(&pdf).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let doc = lopdf::Document::load(&pdf).unwrap();
+    assert_eq!(doc.get_pages().len(), 5);
+    assert!(doc.extract_text(&[1]).unwrap().contains("Résultats 2026"));
+    let original = std::fs::read(&spec).unwrap();
+    let alias = tmp("alias.json");
+    std::fs::hard_link(&spec, &alias).unwrap();
+    for op in ["pdf", "build"] {
+        for dest in [&spec, &alias] {
+            let refusal = Command::new(bin()).arg(op).arg(&spec).arg("-o").arg(dest).output().unwrap();
+            assert!(!refusal.status.success());
+            assert_eq!(std::fs::read(&spec).unwrap(), original);
+        }
+    }
+    std::fs::remove_file(alias).unwrap();
 }

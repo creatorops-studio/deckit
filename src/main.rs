@@ -9,6 +9,7 @@ mod bench;
 mod deck;
 mod mcp;
 mod pdf;
+mod paper;
 mod pptx;
 mod text_width;
 mod validate;
@@ -88,6 +89,7 @@ fn main() {
 fn run(cmd: Commands) -> Result<(), String> {
     match cmd {
         Commands::Build { deck, output } => {
+            deck::check_destination(&deck, &output)?;
             let deck = deck::load_deck(&deck)?;
             let bytes = pptx::build_to_file(&deck, &output)?;
             println!("wrote {} ({} slides, {} bytes)", output.display(), deck.slides.len(), bytes);
@@ -141,6 +143,7 @@ fn run(cmd: Commands) -> Result<(), String> {
             },
         },
         Commands::Pdf { deck, output } => {
+            deck::check_destination(&deck, &output)?;
             let deck = deck::load_deck(&deck)?;
             let report = validate::validate(&deck);
             if report.summary.errors > 0 {
@@ -155,9 +158,10 @@ fn run(cmd: Commands) -> Result<(), String> {
         }
         Commands::Mcp => mcp::run(),
         Commands::Benchmark { deck } => {
-            let path = deck.unwrap_or_else(|| {
-                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples").join("deck.json")
-            });
+            let path = match deck {
+                Some(file) => file,
+                None => std::env::current_exe().map_err(|e| e.to_string())?.parent().ok_or("no executable directory")?.join("../../free/examples").join("deck.json"),
+            };
             let b = bench::run(&path)?;
             println!("{}", serde_json::to_string_pretty(&b).unwrap());
         }

@@ -171,7 +171,7 @@ fn table_xml(rows: &[Vec<String>], x: f64, y: f64, w: f64, h: f64, deck: &Deck) 
             } else {
                 "#F1F5F9".to_string()
             };
-            let color = if header { "#FFFFFF" } else { "#0F172A" };
+            let color = if header { crate::deck::header_ink(&deck.theme.accent) } else { "#0F172A" };
             let p = para_xml(
                 &[(cell.clone(), 14.0, header, color.to_string())],
                 &deck.theme.font,
